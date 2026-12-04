@@ -16,6 +16,8 @@
 #include <cmath>
 #include <QMessageBox>
 #include <QGuiApplication>
+#include <QScreen>
+#include <QEventLoop>
 #include <QAbstractButton>
 #include <QPushButton>
 
@@ -132,7 +134,7 @@ MainWindow::MainWindow(QWidget *parent)
     QTime ct=QTime::currentTime().addMSecs(timer->remainingTime());
     timeroff=QDateTime::currentDateTime().addMSecs(timer->remainingTime());
     //qDebug() << autojsonmin << " " << autoupdatejson << " " << timer->interval() << " " << timer->isActive() << " " << timer->isSingleShot() << " " << ct.toString();
-    setGeometry(loadsettings("position").toRect());
+    restoreWindowGeometry();
     change_1h = loadsettings("change_1h").toBool();
     change_24h = loadsettings("change_24h").toBool();
     change_7d = loadsettings("change_7d").toBool();
@@ -432,6 +434,145 @@ void MainWindow::createdb()
     qry.finish();
     create_db=true;
 }
+
+// The exchange's public pair list, written as the table freqtrade list-pairs
+// prints, so readpairs() reads both the same way and a file made by Freqtrade
+// later simply replaces this one. Waits for the answer (20 s at most): it runs
+// once, on a first start, before there is anything to show.
+QString MainWindow::fetchRawPairs(const QString &filename)
+{
+    const QString ex = exchange.toLower();
+    QUrl url;
+    if (ex == "binance")      url = QUrl("https://api.binance.com/api/v3/exchangeInfo");
+    else if (ex == "kucoin")  url = QUrl("https://api.kucoin.com/api/v2/symbols");
+    else if (ex == "gateio")  url = QUrl("https://api.gateio.ws/api/v4/spot/currency_pairs");
+    else if (ex == "kraken")  url = QUrl("https://api.kraken.com/0/public/AssetPairs");
+    else return "no pair source for " + exchange;
+
+    // Its own manager: the main one hands every reply to replyFinished().
+    QNetworkAccessManager net;
+    QNetworkRequest request(url);
+    request.setRawHeader("Accept", "application/json");
+    // Binance's list is 18 MB once unpacked; Qt refuses replies that unpack
+    // that much ("Decompression failed") unless told this one is expected.
+    request.setDecompressedSafetyCheckThreshold(-1);
+    QNetworkReply *reply = net.get(request);
+    const QString what = "Fetching the pair list from " + exchange;
+    startBusy(what);
+    connect(reply, &QNetworkReply::downloadProgress, this, [this, what](qint64 got, qint64) {
+        busyText = what + QString(" (%1 MB)").arg(got / 1048576.0, 0, 'f', 1);
+    });
+    QEventLoop wait;
+    QTimer::singleShot(20000, &wait, &QEventLoop::quit);
+    connect(reply, &QNetworkReply::finished, &wait, &QEventLoop::quit);
+    wait.exec();
+    stopBusy();
+    if (!reply->isFinished()) {
+        reply->abort();
+        reply->deleteLater();
+        return "no answer within 20 seconds";
+    }
+    if (reply->error() != QNetworkReply::NoError) {
+        const QString why = reply->errorString();
+        reply->deleteLater();
+        return why;
+    }
+    const QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
+    reply->deleteLater();
+
+    struct Pair { QString symbol, base, quote; };
+    QList<Pair> list;
+    if (ex == "binance") {
+        for (const QJsonValue &v : doc.object().value("symbols").toArray()) {
+            const QJsonObject s = v.toObject();
+            if (s.value("status").toString() == "TRADING")
+                list.append({ s.value("symbol").toString(), s.value("baseAsset").toString(), s.value("quoteAsset").toString() });
+        }
+    } else if (ex == "kucoin") {
+        for (const QJsonValue &v : doc.object().value("data").toArray()) {
+            const QJsonObject s = v.toObject();
+            if (s.value("enableTrading").toBool())
+                list.append({ s.value("symbol").toString(), s.value("baseCurrency").toString(), s.value("quoteCurrency").toString() });
+        }
+    } else if (ex == "gateio") {
+        for (const QJsonValue &v : doc.array()) {
+            const QJsonObject s = v.toObject();
+            if (s.value("trade_status").toString() == "tradable")
+                list.append({ s.value("id").toString(), s.value("base").toString(), s.value("quote").toString() });
+        }
+    } else if (ex == "kraken") {
+        // Kraken's own names for two coins; Freqtrade (through ccxt) uses the common ones.
+        auto common = [](QString c) { return c == "XBT" ? QString("BTC") : c == "XDG" ? QString("DOGE") : c; };
+        const QJsonObject result = doc.object().value("result").toObject();
+        for (auto it = result.begin(); it != result.end(); ++it) {
+            const QJsonObject s = it.value().toObject();
+            const QStringList ws = s.value("wsname").toString().split('/');
+            if (ws.size() == 2 && s.value("status").toString("online") == "online")
+                list.append({ it.key(), common(ws[0]), common(ws[1]) });
+        }
+    }
+    if (list.isEmpty())
+        return "the answer listed no pairs";
+
+    QFile out(filename);
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Text))
+        return "cannot write " + filename;
+    QTextStream ts(&out);
+    ts << "Pairs on " << exchange << ", fetched by CoinBrowser on "
+       << QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm")
+       << " (freqtrade list-pairs writes the same table)\n";
+    for (const Pair &p : list)
+        ts << QString("| %1 | %2 | %3 | %4 |     True |\n")
+                  .arg(p.symbol, 14).arg(p.base + "/" + p.quote, 15).arg(p.base, 10).arg(p.quote, 8);
+    return QString();
+}
+
+// Shown while data is on its way: the message pulses with dots and the
+// pointer says the program is busy, so a first start that downloads for
+// several seconds does not look frozen. busyText may change while it runs.
+void MainWindow::startBusy(const QString &text)
+{
+    busyText = text;
+    if (!busyTimer) {
+        busyTimer = new QTimer(this);
+        connect(busyTimer, &QTimer::timeout, this, [this] {
+            busyStep = (busyStep + 1) % 4;
+            const QString dots[] = { "", " ●", " ● ●", " ● ● ●" };
+            ui->messages->setText(busyText + dots[busyStep]);
+        });
+    }
+    if (!busyTimer->isActive()) {
+        QGuiApplication::setOverrideCursor(Qt::BusyCursor);
+        busyTimer->start(350);
+    }
+    ui->messages->setText(busyText);
+    ui->messages->show();
+}
+
+void MainWindow::stopBusy()
+{
+    if (busyTimer && busyTimer->isActive()) {
+        busyTimer->stop();
+        QGuiApplication::restoreOverrideCursor();
+    }
+}
+
+// The saved window position, unless there is none yet (a first start, where
+// it used to open as a sliver) or it no longer fits a connected screen.
+void MainWindow::restoreWindowGeometry()
+{
+    const QRect saved = loadsettings("position").toRect();
+    const QScreen *screen = saved.isValid() ? QGuiApplication::screenAt(saved.center()) : nullptr;
+    if (screen && saved.width() >= 600 && saved.height() >= 400) {
+        setGeometry(saved);
+        return;
+    }
+    const QRect avail = (screen ? screen : QGuiApplication::primaryScreen())->availableGeometry();
+    const QSize size(qMin(1280, avail.width() - 40), qMin(760, avail.height() - 40));
+    resize(size);
+    move(avail.center() - QPoint(size.width() / 2, size.height() / 2));
+}
+
 QStringList MainWindow::readpairs()
 {
     QFile filein;
@@ -453,8 +594,17 @@ QStringList MainWindow::readpairs()
     QString filename = cryptolistread + "/raw_" + exchange.toLower() + ".txt";
 
     filein.setFileName(filename);
+    QString fetchError;
+    if (!filein.exists()) {
+        // No pair list yet, typically the first start: fetch it from the
+        // exchange rather than leave the window empty until Freqtrade is run.
+        fetchError = fetchRawPairs(filename);
+    }
     if (!filein.open(QIODevice::ReadOnly)) {
-        ui->messages->setText(filename + " not found, create with freqtrade list-pairs --exchange " + exchange.toLower() + " > raw_" + exchange.toLower() + ".txt");
+        ui->messages->setText(filename + " not found and could not be fetched from " + exchange
+                              + (fetchError.isEmpty() ? QString() : " (" + fetchError + ")")
+                              + ". Check the connection, or create it with freqtrade list-pairs --exchange "
+                              + exchange.toLower() + " > raw_" + exchange.toLower() + ".txt");
         return pairs;
     }
 
@@ -497,6 +647,7 @@ QStringList MainWindow::readpairs()
 
 QStringList MainWindow::initializemodel()
 {
+        stopBusy();   // the data has arrived; a new fetch below starts its own
         bool weekplus=false,dayplus=false,hourplus=false,volumeok=false,inrank=false,marked_cap_ok=false,priceplus=false,priceok=false,volummin=false;
 
 
@@ -955,7 +1106,7 @@ void MainWindow::fetchFromExchange()
         ui->messages->setText("No exchange source for "+exchange+" yet.");
         return;
     }
-    ui->messages->setText("Fetching prices from "+exchange+"...");
+    startBusy("Fetching prices from "+exchange);
     QNetworkRequest request(url);
     request.setRawHeader("Accept", "application/json");
     manager->get(request);
@@ -1135,10 +1286,11 @@ void MainWindow::replyFinished (QNetworkReply *reply)
             if (path == "") path = ".";
             QFile file(path+"/crypto_"+crypt+".json");
             if (file.open(QFile::WriteOnly)) { file.write(body); file.close(); }
+            stopBusy();
             ui->messages->setText("Prices from "+exchange+"; no market cap (CoinGecko: "
                                   +reply->errorString()+")");
             reload_model();
-        } else ui->messages->setText("ERROR! "+reply->errorString());
+        } else { stopBusy(); ui->messages->setText("ERROR! "+reply->errorString()); }
     }
     else
     {
@@ -1176,7 +1328,7 @@ void MainWindow::replyFinished (QNetworkReply *reply)
             // Keep asking while the pages are full and we are inside the top
             // 1000. A short page means the list has run out.
             if (page.count() == 250 && geckoPage < 4) {
-                ui->messages->setText("Fetching market caps ("+QString::number(geckoRows.count())+")...");
+                busyText = "Fetching market caps ("+QString::number(geckoRows.count())+")";
                 fetchGeckoPage(++geckoPage);
                 reply->deleteLater();
                 return;

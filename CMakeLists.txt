@@ -71,6 +71,8 @@ endif()
 # The program's icon in Explorer, on shortcuts and in the taskbar.
 if(WIN32)
     target_sources(coinbrowser PRIVATE coinbrowser.rc)
+    # A windowed program: no console window opening beside it.
+    set_target_properties(coinbrowser PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
 
 target_link_libraries(coinbrowser PRIVATE Qt${QT_VERSION_MAJOR}::Widgets)

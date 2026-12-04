@@ -62,6 +62,12 @@ public:
     // key, and the exchange only lists what it actually trades.
     QString pairFilePath();
     bool writePairFile(const QString &filename);
+    // First start without Freqtrade: fetch the exchange's own pair list and
+    // write raw_<exchange>.txt in the table format freqtrade list-pairs makes.
+    QString fetchRawPairs(const QString &filename);   // empty on success, else why not
+    void restoreWindowGeometry();
+    void startBusy(const QString &text);
+    void stopBusy();
     void fetchFromExchange();
     void fetchGeckoPage(int page);
     QByteArray exchangeToCmcJson(const QByteArray &tickers, const QJsonArray &gecko);
@@ -104,5 +110,9 @@ private:
     // Guards the fetch-when-empty path against asking forever. See
     // initializemodel().
     bool exchangeFetchTried = false;
+    // The pulsing "Fetching ..." message; see startBusy().
+    QTimer *busyTimer = nullptr;
+    QString busyText;
+    int busyStep = 0;
 };
 #endif // MAINWINDOW_H
