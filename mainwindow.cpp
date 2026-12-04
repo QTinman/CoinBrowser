@@ -154,8 +154,12 @@ MainWindow::MainWindow(QWidget *parent)
     price_change_to = loadsettings("price_change_to").toDouble();
     pricemin = loadsettings("pricemin").toDouble();
     pricemax = loadsettings("pricemax").toDouble();
-    coin_from = loadsettings("coinfrom").toInt();
+    // No saved range is a first start: show every coin. Before, an unset "to"
+    // read as 0, the spinbox's minimum turned that into 1, and closing the
+    // program saved the 1 - so a new install showed one coin from then on.
+    coin_from = qMax(1, loadsettings("coinfrom").toInt());
     coin_to = loadsettings("cointo").toInt();
+    if (coin_to < coin_from) coin_to = ui->cointo->maximum();   // clamped to the data once it is read
     ui->cointo->setValue(coin_to);
     ui->coinfrom->setValue(coin_from);
     // Nothing was connected to these, so changing the range did nothing until
