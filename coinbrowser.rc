@@ -1,0 +1,2 @@
+// The program's icon in Explorer, on shortcuts and in the taskbar (16 to 256 px).
+IDI_ICON1 ICON "icons/c_black.ico"

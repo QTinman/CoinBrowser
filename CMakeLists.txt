@@ -68,6 +68,11 @@ else()
     endif()
 endif()
 
+# The program's icon in Explorer, on shortcuts and in the taskbar.
+if(WIN32)
+    target_sources(coinbrowser PRIVATE coinbrowser.rc)
+endif()
+
 target_link_libraries(coinbrowser PRIVATE Qt${QT_VERSION_MAJOR}::Widgets)
 #target_link_libraries(coinbrowser PRIVATE Qt${QT_VERSION_MAJOR}::Gui)
 target_link_libraries(coinbrowser PRIVATE Qt${QT_VERSION_MAJOR}::Sql)
