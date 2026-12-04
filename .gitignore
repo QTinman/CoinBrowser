@@ -1,0 +1,5 @@
+build-release/
+packaging/stage/
+packaging/dist/
+*.user
+*.user.*

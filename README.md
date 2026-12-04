@@ -119,7 +119,14 @@ On Windows with the Qt MinGW kit, point CMake at Qt's own OpenSSL:
       -DCMAKE_PREFIX_PATH=C:/Qt/6.5.2/mingw_64 ^
       -DOPENSSL_ROOT_DIR=C:/Qt/Tools/OpenSSLv3/Win_x64
 
-To package it, run `windeployqt` **without** `--release`: it misreads MinGW
+On Windows, `packaging\Build-Installer.ps1` does all of it - build, gather the
+Qt libraries and OpenSSL, and wrap them in `CoinBrowser-Setup-<version>.exe`
+with Inno Setup 6. The installer needs no administrator rights: the program goes
+to `%LOCALAPPDATA%\Programs\CoinBrowser`, and the Start menu and desktop
+shortcuts start it in `Documents\CoinBrowser`, where it keeps `coinhistory.db`
+and its lists. Updating or uninstalling never touches that folder.
+
+To package it by hand, run `windeployqt` **without** `--release`: it misreads MinGW
 plugins as debug builds and silently deploys none of them, leaving an executable
 that cannot find its platform plugin. Copy `libssl-3-x64.dll` and
 `libcrypto-3-x64.dll` in as well, along with the Visual C++ runtime they need.
