@@ -6,7 +6,7 @@
 # Needs the Qt 6.5.2 MinGW kit, Qt's own OpenSSL and Inno Setup 6
 # (winget install -e --id JRSoftware.InnoSetup). Output: packaging\dist.
 param(
-    [string]$Version = "0.1.0",
+    [string]$Version = "0.1.1",
     [string]$Qt = "C:\Qt\6.5.2\mingw_64",
     [string]$Tools = "C:\Qt\Tools"
 )

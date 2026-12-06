@@ -1,0 +1,32 @@
+#!/bin/sh
+# Starts CoinBrowser from the application menu.
+#
+# CoinBrowser keeps its data in the folder it is started from (coinhistory.db,
+# crypto_*.json, files/). A menu entry would start it in the home folder, so
+# this starts it in Documents/CoinBrowser instead - the same place the Windows
+# shortcuts use. Program and data are apart: updating or removing the package
+# never touches the database.
+#
+# Set COINBROWSER_HOME to keep the data somewhere else. Running "coinbrowser"
+# itself from a terminal still uses the current folder, as it always has.
+
+# Where this script is, worked out before changing folder: started as
+# ./coinbrowser-launch, $0 only means something from the folder it was typed in.
+here=$(dirname "$(readlink -f "$0")")
+
+docs=$(xdg-user-dir DOCUMENTS 2>/dev/null)
+if [ -z "$docs" ] || [ "$docs" = "$HOME" ] || [ ! -d "$docs" ]; then
+    docs="$HOME/Documents"
+fi
+data="${COINBROWSER_HOME:-$docs/CoinBrowser}"
+
+mkdir -p "$data" && cd "$data" || {
+    echo "coinbrowser-launch: cannot use data folder $data" >&2
+    exit 1
+}
+# The program is installed beside this script. Failing that, whichever
+# coinbrowser is on the PATH.
+if [ -x "$here/coinbrowser" ]; then
+    exec "$here/coinbrowser" "$@"
+fi
+exec coinbrowser "$@"

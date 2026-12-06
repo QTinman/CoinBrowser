@@ -1439,7 +1439,7 @@ void MainWindow::on_stocksButton_clicked()
 void MainWindow::on_coffee_clicked()
 {
     QMessageBox msgBox;
-    QClipboard *clipboard=0;
+    QClipboard *clipboard=QGuiApplication::clipboard();
     msgBox.setWindowTitle("Coffee");
     msgBox.setText("A coffee for creator \nBTC bc1qt4jv89m5gy62e64j9kwyhu7n65s0yhp4nqayag\nETH 0x9129B88AA1fEE2545d1123e71e9Fa2c43C075979\nSOL 3s4nqsu2WiPFrXSmxKY7U3zX4RtKCEgczaNkVBwcgdXS\nZEC t1fb8QAsRdNT2sF6LXoYsHSmHLv18UpPW9D\nAppreciated");
     QAbstractButton* pButtonYes = msgBox.addButton("Copy to clipboard", QMessageBox::YesRole);

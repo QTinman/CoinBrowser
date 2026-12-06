@@ -7,7 +7,20 @@
 #include "worker.h"
 
 QStringList modellist;
-Worker worker;
+
+// Made on first use, not when the program is loaded. A global Worker was built
+// before QApplication existed, and its QNetworkAccessManager and file watcher
+// both need the application to be there first.
+static Worker &worker()
+{
+    static Worker *w = nullptr;
+    if (!w) {
+        w = new Worker;
+        w->setParent(qApp);
+    }
+    return *w;
+}
+
 QString filename="cryptoInvest.json", table="cryptoInvest", pair, transfere_error="";
 double closePrice;
 int tableColums=8;
@@ -376,7 +389,7 @@ void stocksDialog::on_getPrice_clicked()
 {
     closePrice=0;
     QString url="https://api.binance.com/api/v3/klines?symbol="+ui->crypto->currentText()+"USDT&interval=5m&limit=1&startTime="+QString::number(QDateTime::currentDateTime().addMSecs(-300000).toMSecsSinceEpoch());
-    worker.get(url);
+    worker().get(url);
     delay(1000);
     process_dataframe("./files/"+ui->crypto->currentText()+"USDT.json");
     if (closePrice > 0) {
@@ -418,7 +431,7 @@ void stocksDialog::on_getCurrentPrices_clicked()
         if (!db_symbol.isEmpty()) {
             ui->messages->setText("Updating "+db_symbol);
             QString url="https://www.binance.com/api/v3/klines?symbol="+db_symbol+"USDT&interval=5m&limit=1&startTime="+QString::number(QDateTime::currentDateTime().addMSecs(-300000).toMSecsSinceEpoch());
-            worker.get(url);
+            worker().get(url);
             delay(mSecDelay);
         }
       }

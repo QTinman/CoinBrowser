@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=CoinBrowser
+GenericName=Freqtrade pair browser
+Comment=Cryptocurrency tool for Freqtrade
+Exec=coinbrowser-launch
+Icon=coinbrowser
+Terminal=false
+Categories=Office;Finance;Qt;
+Keywords=crypto;freqtrade;trading;pairlist;
+StartupWMClass=coinbrowser
