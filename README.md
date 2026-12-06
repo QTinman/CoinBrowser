@@ -126,6 +126,16 @@ to `%LOCALAPPDATA%\Programs\CoinBrowser`, and the Start menu and desktop
 shortcuts start it in `Documents\CoinBrowser`, where it keeps `coinhistory.db`
 and its lists. Updating or uninstalling never touches that folder.
 
+On Linux, `sudo cmake --install build` puts the program in the application menu
+with its icon. `packaging/build-rpm.sh` does all of it for Fedora - build, then
+wrap the program, menu entry and icons in `coinbrowser-<version>-1.x86_64.rpm`
+(needs `rpm-build` as well). Install that with `sudo dnf install`, which brings
+in Qt from Fedora's own packages. The menu entry starts the program in
+`Documents/CoinBrowser`, where it keeps `coinhistory.db` and its lists, so
+updating or removing the package never touches that folder. Set
+`COINBROWSER_HOME` to keep them somewhere else. Running `coinbrowser` from a
+terminal still uses the folder you are in.
+
 To package it by hand, run `windeployqt` **without** `--release`: it misreads MinGW
 plugins as debug builds and silently deploys none of them, leaving an executable
 that cannot find its platform plugin. Copy `libssl-3-x64.dll` and
