@@ -10,6 +10,10 @@
 # Set COINBROWSER_HOME to keep the data somewhere else. Running "coinbrowser"
 # itself from a terminal still uses the current folder, as it always has.
 
+# Where this script is, worked out before changing folder: started as
+# ./coinbrowser-launch, $0 only means something from the folder it was typed in.
+here=$(dirname "$(readlink -f "$0")")
+
 docs=$(xdg-user-dir DOCUMENTS 2>/dev/null)
 if [ -z "$docs" ] || [ "$docs" = "$HOME" ] || [ ! -d "$docs" ]; then
     docs="$HOME/Documents"
@@ -20,4 +24,9 @@ mkdir -p "$data" && cd "$data" || {
     echo "coinbrowser-launch: cannot use data folder $data" >&2
     exit 1
 }
-exec "$(dirname "$(readlink -f "$0")")/coinbrowser" "$@"
+# The program is installed beside this script. Failing that, whichever
+# coinbrowser is on the PATH.
+if [ -x "$here/coinbrowser" ]; then
+    exec "$here/coinbrowser" "$@"
+fi
+exec coinbrowser "$@"
