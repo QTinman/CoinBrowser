@@ -8,7 +8,7 @@
 # Output: packaging/dist. Install it with: sudo dnf install packaging/dist/coinbrowser-*.rpm
 set -eu
 
-version="${1:-0.1.0}"
+version="${1:-0.1.1}"
 case "$version" in
     *[!0-9.]*|"") echo "Version '$version' must be numeric, like 0.1.1." >&2; exit 1 ;;
 esac

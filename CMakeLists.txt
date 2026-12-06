@@ -86,7 +86,7 @@ target_link_libraries(coinbrowser PRIVATE OpenSSL::applink)
 # icon, and packaging/build-rpm.sh wraps the same files in an RPM.
 if(UNIX AND NOT APPLE)
     include(GNUInstallDirs)
-    set(COINBROWSER_VERSION "0.1.0" CACHE STRING "Version written into packages")
+    set(COINBROWSER_VERSION "0.1.1" CACHE STRING "Version written into packages")
 
     install(TARGETS coinbrowser RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     # The menu entry runs this, which starts the program in Documents/CoinBrowser.
